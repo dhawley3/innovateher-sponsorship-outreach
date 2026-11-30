@@ -46,21 +46,29 @@ function saveDraftForReview(personKey, reviewerEmail, sponsorContactEmail, subje
     Logger.log('Gmail draft creation failed for ' + sponsorContactEmail + ': ' + err.message);
   }
 
-  if (isGmailDraftsAuthorizedForTeammate(personKey)) {
-    try {
-      createGmailDraftForTeammate(personKey, sponsorContactEmail, subject, body);
-      return;
-    } catch (err) {
-      Logger.log('Teammate Gmail draft creation failed for ' + personKey + ', trying Outlook next: ' + err.message);
+  // A Purdue-only teammate's Team Emails address IS their actual inbox -- any Gmail/Outlook
+  // auth on file for them points somewhere else entirely (a personal account used to test
+  // the flow, since Purdue itself blocks @purdue.edu accounts from consenting at all -- see
+  // PurdueOnlyTeammates.js). Trying those paths for them wouldn't fail loudly; it would
+  // quietly "succeed" into the wrong mailbox and never reach Purdue. Skip straight to the
+  // email fallback, which is the only path that actually lands in their real inbox.
+  if (!isPurdueOnlyTeammate_(personKey)) {
+    if (isGmailDraftsAuthorizedForTeammate(personKey)) {
+      try {
+        createGmailDraftForTeammate(personKey, sponsorContactEmail, subject, body);
+        return;
+      } catch (err) {
+        Logger.log('Teammate Gmail draft creation failed for ' + personKey + ', trying Outlook next: ' + err.message);
+      }
     }
-  }
 
-  if (isOutlookAuthorizedForTeammate(personKey)) {
-    try {
-      createOutlookDraft(personKey, sponsorContactEmail, subject, body);
-      return;
-    } catch (err) {
-      Logger.log('Outlook draft creation failed for ' + personKey + ', falling back to email: ' + err.message);
+    if (isOutlookAuthorizedForTeammate(personKey)) {
+      try {
+        createOutlookDraft(personKey, sponsorContactEmail, subject, body);
+        return;
+      } catch (err) {
+        Logger.log('Outlook draft creation failed for ' + personKey + ', falling back to email: ' + err.message);
+      }
     }
   }
 
